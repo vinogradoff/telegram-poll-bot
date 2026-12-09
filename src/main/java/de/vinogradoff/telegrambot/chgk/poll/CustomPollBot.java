@@ -1,7 +1,6 @@
 package de.vinogradoff.telegrambot.chgk.poll;
 
 import de.vinogradoff.telegrambot.chgk.poll.domain.*;
-import de.vinogradoff.telegrambot.chgk.poll.scheduling.ClosePoll;
 import org.apache.tools.ant.types.Commandline;
 import org.telegram.telegrambots.bots.TelegramLongPollingBot;
 import org.telegram.telegrambots.meta.api.methods.polls.SendPoll;
@@ -10,18 +9,14 @@ import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 
 import java.text.ParseException;
-import java.time.*;
 import java.util.*;
 
 import static java.time.format.DateTimeFormatter.ofPattern;
 
 public class CustomPollBot extends TelegramLongPollingBot {
 
-  String token;
-
   public CustomPollBot(String token) {
     super(token);
-    this.token = token;
   }
 
 
@@ -93,15 +88,7 @@ public class CustomPollBot extends TelegramLongPollingBot {
         }
 
         if (eventPoll != null) {
-          var msg = execute(eventPoll.poll());
-          var timeUntilPollIsClosedInSeconds = EventPoll.calulateTimeToEvent(
-                  LocalDateTime.now(), eventPoll.event(), Duration.ofHours(1));
-
-          new Thread(new ClosePoll(this.token,
-                  timeUntilPollIsClosedInSeconds,
-                  chatId,
-                  msg.getMessageId()))
-                  .start();
+          execute(eventPoll.poll());
         }
         if (message != null) {
           execute(message);
