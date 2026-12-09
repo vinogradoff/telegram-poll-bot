@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-Telegram bot (Java 17, `org.telegram:telegrambots` long-polling) that creates non-anonymous attendance polls in group chats for ЧГК/quiz events. Polls are not closed automatically. User-facing text and command syntax are in Russian. Deployed to Heroku as a `worker` dyno (see `Procfile`, `system.properties`).
+Telegram bot (Java 25 via Gradle toolchain, Gradle 9 wrapper, `org.telegram:telegrambots` long-polling) that creates non-anonymous attendance polls in group chats for ЧГК/quiz events. Polls are not closed automatically. User-facing text and command syntax are in Russian. Deployed to Heroku as a `worker` dyno (see `Procfile`, `system.properties`).
 
 ## Commands
 

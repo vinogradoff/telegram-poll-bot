@@ -18,7 +18,7 @@
 
 ## Local
 
-Requires Heroku CLI, Java 17
+Requires Heroku CLI, Java 25
 
 - Create a test bot in Telegram with `@BotFather`
 - Create .env file in root folder
