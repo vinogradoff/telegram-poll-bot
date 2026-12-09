@@ -58,7 +58,7 @@ public class CustomPollBot extends TelegramLongPollingBot {
                   List.of("Буду", "Не буду", "Не знаю ещё"),
                   "",
                   "19:15",
-                  "Lu Fung",
+                  "China Star",
                   "");
         } else if (cmd.startsWith("/quiz") || cmd.toLowerCase().startsWith("квиз")) {
           params.add(2, "");
