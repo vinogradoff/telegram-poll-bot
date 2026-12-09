@@ -80,7 +80,7 @@ public class CustomPollBot extends TelegramLongPollingBot {
           } else {
             var hasPlace = params.get(4) != null;
             eventPoll = createPoll(chatId, params,
-                    hasPlace ? "Опрос %s, начало в %s в %s" : "Опрос %s, начало в %s%s",
+                    hasPlace ? "%s, начало в %s в %s" : "%s, начало в %s%s",
                     List.of("Буду", "Не буду", "Не знаю ещё"),
                     "",
                     "",
