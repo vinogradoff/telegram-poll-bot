@@ -48,7 +48,7 @@ public class CustomPollBot extends TelegramLongPollingBot {
                       Примеры: /chgk ср 19:30 APROPO Турнир сложности 3.5
                                /chgk четверг 19:30 APROPO Турнир сложности 3.5
                   """);
-        } else if (cmd.startsWith("/chgk")) {
+        } else if (cmd.startsWith("/chgk") || cmd.toLowerCase().startsWith("чгк")) {
           params.add(2, "");
           while (params.size() < 6) {
             params.add(null);
@@ -57,10 +57,10 @@ public class CustomPollBot extends TelegramLongPollingBot {
                   "ЧГК %s, начало в %s в %s",
                   List.of("Буду", "Не буду", "Не знаю ещё"),
                   "",
-                  "19:30",
+                  "19:15",
                   "Lu Fung",
                   "");
-        } else if (cmd.startsWith("/quiz")) {
+        } else if (cmd.startsWith("/quiz") || cmd.toLowerCase().startsWith("квиз")) {
           params.add(2, "");
           while (params.size() < 6) {
             params.add(null);
@@ -89,7 +89,7 @@ public class CustomPollBot extends TelegramLongPollingBot {
                   "17:00",
                   "Frixheimer Str. 9, 50767 Köln",
                   ". Рассказывает Александр Кимков. " +
-                          "В помещении до 12 мест. Вход бесплатный. Есть коробочка для донатов. ");
+                          "В помещении до 12 мест. Вход 10 евро. ");
         }
 
         if (eventPoll != null) {
