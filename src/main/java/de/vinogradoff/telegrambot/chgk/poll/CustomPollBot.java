@@ -26,6 +26,7 @@ public class CustomPollBot extends TelegramLongPollingBot {
     try {
       if (update.hasMessage() && update.getMessage().hasText()) {
         var cmd = update.getMessage().getText();
+        var command = cmd.toLowerCase(Locale.ROOT);
 
         var chatId = update.getMessage().getChatId().toString();
         EventPoll eventPoll = null;
@@ -43,7 +44,7 @@ public class CustomPollBot extends TelegramLongPollingBot {
                       Примеры: /chgk ср 19:30 APROPO Турнир сложности 3.5
                                /chgk четверг 19:30 APROPO Турнир сложности 3.5
                   """);
-        } else if (cmd.startsWith("/chgk") || cmd.toLowerCase().startsWith("чгк")) {
+        } else if (command.startsWith("/chgk") || command.startsWith("чгк")) {
           params.add(2, "");
           while (params.size() < 6) {
             params.add(null);
@@ -55,7 +56,7 @@ public class CustomPollBot extends TelegramLongPollingBot {
                   "19:15",
                   "China Star",
                   "");
-        } else if (cmd.startsWith("/quiz") || cmd.toLowerCase().startsWith("квиз")) {
+        } else if (command.startsWith("/quiz") || command.startsWith("квиз")) {
           params.add(2, "");
           while (params.size() < 6) {
             params.add(null);
@@ -67,7 +68,7 @@ public class CustomPollBot extends TelegramLongPollingBot {
                   "19:00",
                   "Clubhaus DSC 99 e.V.",
                   "");
-        } else if (cmd.startsWith("/poll") || cmd.toLowerCase().startsWith("опрос")) {
+        } else if (command.startsWith("/poll") || command.startsWith("опрос")) {
           params.add(2, "");
           while (params.size() < 6) {
             params.add(null);
@@ -86,7 +87,7 @@ public class CustomPollBot extends TelegramLongPollingBot {
                     "",
                     "");
           }
-        } else if (cmd.startsWith("кимков")) {
+        } else if (command.startsWith("кимков")) {
           while (params.size() < 6) {
             params.add(null);
           }
