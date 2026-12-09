@@ -67,6 +67,25 @@ public class CustomPollBot extends TelegramLongPollingBot {
                   "19:00",
                   "Clubhaus DSC 99 e.V.",
                   "");
+        } else if (cmd.startsWith("/poll") || cmd.toLowerCase().startsWith("опрос")) {
+          params.add(2, "");
+          while (params.size() < 6) {
+            params.add(null);
+          }
+          if (params.get(3) == null) {
+            message = new SendMessage();
+            message.setChatId(chatId);
+            message.setText("Укажите дату и время. Пример: /poll пт 19:00 Боулинг с друзьями");
+          } else {
+            var hasPlace = params.get(4) != null;
+            eventPoll = createPoll(chatId, params,
+                    hasPlace ? "Опрос %s, начало в %s в %s" : "Опрос %s, начало в %s%s",
+                    List.of("Буду", "Не буду", "Не знаю ещё"),
+                    "",
+                    "",
+                    "",
+                    "");
+          }
         } else if (cmd.startsWith("кимков")) {
           while (params.size() < 6) {
             params.add(null);
@@ -154,7 +173,7 @@ public class CustomPollBot extends TelegramLongPollingBot {
               event.startTime().format(ofPattern("HH:mm")),
               event.place() + " " + event.otherInformation());
     }
-    return msg;
+    return msg.trim();
   }
 
 
