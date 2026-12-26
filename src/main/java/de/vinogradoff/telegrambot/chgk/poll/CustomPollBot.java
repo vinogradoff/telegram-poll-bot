@@ -3,6 +3,7 @@ package de.vinogradoff.telegrambot.chgk.poll;
 import de.vinogradoff.telegrambot.chgk.poll.domain.*;
 import org.apache.tools.ant.types.Commandline;
 import org.telegram.telegrambots.bots.TelegramLongPollingBot;
+import org.telegram.telegrambots.meta.api.methods.pinnedmessages.PinChatMessage;
 import org.telegram.telegrambots.meta.api.methods.polls.SendPoll;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 import org.telegram.telegrambots.meta.api.objects.Update;
@@ -112,6 +113,7 @@ public class CustomPollBot extends TelegramLongPollingBot {
 
         if (eventPoll != null) {
           var pollMessage = execute(eventPoll.poll());
+          pinWithNotification(chatId, pollMessage.getMessageId());
           sendCalendarFile(chatId, pollMessage.getMessageId(), eventPoll);
         }
         if (message != null) {
@@ -147,6 +149,20 @@ public class CustomPollBot extends TelegramLongPollingBot {
     poll.setOptions(options);
     poll.setIsAnonymous(false);
     return new EventPoll(event, poll);
+  }
+
+  /**
+   * Pins the poll and notifies all members. Needs the bot to be a group admin with the
+   * "pin messages" right; without it the error is logged and the poll stays unpinned.
+   */
+  private void pinWithNotification(String chatId, Integer messageId) {
+    var pin = new PinChatMessage(chatId, messageId);
+    pin.setDisableNotification(false);
+    try {
+      execute(pin);
+    } catch (TelegramApiException e) {
+      e.printStackTrace();
+    }
   }
 
   /** Posts the event as an .ics file in reply to its poll, without a notification. */
