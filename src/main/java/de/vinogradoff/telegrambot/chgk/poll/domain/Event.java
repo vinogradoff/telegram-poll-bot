@@ -4,103 +4,46 @@ import org.apache.tools.ant.types.Commandline;
 
 import java.time.*;
 import java.time.format.DateTimeFormatter;
-import java.time.temporal.TemporalAdjusters;
 import java.util.*;
 
 public record Event(LocalDateTime startTime, String dayOfWeek, String topic, String place, String otherInformation) {
 
+  /** A leading "в"/"at" before the place is dropped: "/chgk пт 19:00 в China Star". */
+  private static final Set<String> PLACE_PREPOSITIONS = Set.of("в", "во", "at", "in", "im", "bei");
+
   /**
-   * @param parts must be at least 3 parameters "/cmd param1 param2 [param3] [param4] [more paramX]".
-   *              Formats
-   *              param1: dd.MM (Date) or day (in Russion) понедельник, пн
-   *              param2: HH:mm (Time)
-   *              param3: topic
-   *              param4: place
-   *              param5: any text
-   * @return event
+   * Builds the event from parsed arguments. The date and time may be anywhere in the arguments (see
+   * {@link DateTimeParser}); the remaining words, in order, are: [topic] place other information...
+   *
+   * @param withTopic       whether the first remaining word is the topic
+   * @param defaultTime     used when no time was given, as H:mm
+   * @throws IllegalArgumentException if no date was found
    */
-  public static Event fromCmdArgs(List<String> parts, String defaultTopic, String defaultTime, String defaultPlace, String defaultOtherInformation) {
-    if (parts.size() < 2) throw new RuntimeException("Must be at least cmd and 1 params");
-    // date or day of week
-    String shortDate;
-    if (Character.isLetter(parts.get(1).charAt(0))) {
-      var dayOfWeek = parseRussianDay(parts.get(1));
-      shortDate = LocalDate.now().with(TemporalAdjusters.next(dayOfWeek))
-              .format(DateTimeFormatter.ofPattern("dd.MM"));
-    } else {
-      shortDate = parts.get(1);
+  public static Event of(DateTimeParser.Parsed parsed, boolean withTopic, String defaultTopic, String defaultTime,
+                         String defaultPlace, String defaultOtherInformation) {
+    if (parsed.date() == null) {
+      throw new IllegalArgumentException("No date found");
     }
-    var topic = parts.get(2) == null ? defaultTopic : parts.get(2);
-    var time = parts.get(3) == null ? defaultTime : parts.get(3);
-    var place = parts.get(4) == null ? defaultPlace : parts.get(4);
+    var time = parsed.time() != null ? parsed.time() : LocalTime.parse(defaultTime, DateTimeFormatter.ofPattern("H:mm"));
+    var free = new ArrayList<>(parsed.freeText());
 
-    var otherInformation = ""; // optional
-    if (parts.size() > 6) {
-      // add all other arguments
-      StringBuilder otherInformationBuilder = new StringBuilder();
-      for (int i = 5; i < parts.size(); i++) {
-        otherInformationBuilder.append(parts.get(i)).append(" ");
-      }
-      otherInformation = otherInformationBuilder.toString();
-      otherInformation = otherInformation.trim();
-    } else {
-      otherInformation = parts.get(5) == null ? defaultOtherInformation : parts.get(5);
-
+    var topic = withTopic && !free.isEmpty() ? free.remove(0) : defaultTopic;
+    if (free.size() > 1 && PLACE_PREPOSITIONS.contains(free.get(0).toLowerCase(Locale.ROOT))) {
+      free.remove(0);
     }
-    // convert to Day
-    var sdf = DateTimeFormatter.ofPattern("d.M.yyyy H:mm");
-    var year = LocalDate.now().getYear();
-    if (LocalDateTime.parse(shortDate + "." + year + " 23:59", sdf).isBefore(LocalDateTime.now()))
-      year++; //if date in the past - take next year
-    var date = LocalDateTime.parse(shortDate + "." + year + " " + time, sdf);
+    var place = free.isEmpty() ? defaultPlace : free.remove(0);
+    var otherInformation = free.isEmpty() ? defaultOtherInformation : String.join(" ", free);
 
-    var simpleDay = DateTimeFormatter.ofPattern("EEEE", Locale.forLanguageTag("ru"));
-    var day = simpleDay.format(date);
-
-    return new Event(
-            date,
-            day,
-            topic,
-            place,
-            otherInformation
-    );
-
+    var start = parsed.date().atTime(time);
+    var day = DateTimeFormatter.ofPattern("EEEE", Locale.forLanguageTag("ru")).format(start);
+    return new Event(start, day, topic, place, otherInformation);
   }
 
-
-  private static DayOfWeek parseRussianDay(String russianDay) {
-    switch (russianDay.toLowerCase()) {
-      case "понедельник", "пн" -> {
-        return DayOfWeek.MONDAY;
-      }
-      case "вторник", "вт" -> {
-        return DayOfWeek.TUESDAY;
-      }
-      case "среда", "ср" -> {
-        return DayOfWeek.WEDNESDAY;
-      }
-      case "четверг", "чт" -> {
-        return DayOfWeek.THURSDAY;
-      }
-      case "пятница", "пт" -> {
-        return DayOfWeek.FRIDAY;
-      }
-      case "суббота", "сб" -> {
-        return DayOfWeek.SATURDAY;
-      }
-      case "воскресенье", "вс" -> {
-        return DayOfWeek.SUNDAY;
-      }
-      default -> throw new RuntimeException("Invalid day of week: " + russianDay);
-    }
-  }
-
-  public static Event fromCmdArgs(String cmd, String defaultTopic, String defaultTime, String defaultPlace, String defaultOtherInformation) {
-    List<String> parts = new ArrayList<>(Arrays.asList(Commandline.translateCommandline(cmd)));
-    while (parts.size() < 6) {
-      parts.add(null);
-    }
-
-    return fromCmdArgs(parts, defaultTopic, defaultTime, defaultPlace, defaultOtherInformation);
+  /** Parses a whole command line such as "/cmd date topic time place info" (with topic). */
+  public static Event fromCmdArgs(String cmd, String defaultTopic, String defaultTime, String defaultPlace,
+                                  String defaultOtherInformation) {
+    var args = Arrays.asList(Commandline.translateCommandline(cmd));
+    var parsed = DateTimeParser.parse(args.subList(1, args.size()), LocalDate.now(IcsCalendar.EVENT_ZONE));
+    return of(parsed, true, defaultTopic, defaultTime, defaultPlace, defaultOtherInformation);
   }
 }

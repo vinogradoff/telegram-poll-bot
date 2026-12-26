@@ -12,7 +12,7 @@ import org.telegram.telegrambots.meta.api.objects.InputFile;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 
 import java.io.ByteArrayInputStream;
-import java.text.ParseException;
+import java.time.LocalDate;
 import java.util.*;
 
 import static java.time.format.DateTimeFormatter.ofPattern;
@@ -37,78 +37,62 @@ public class CustomPollBot extends TelegramLongPollingBot {
         SendMessage message = null;
 
         var params = new ArrayList<>(Arrays.asList(Commandline.translateCommandline(cmd)));
+        var args = params.subList(1, params.size());
+        var parsed = DateTimeParser.parse(args, LocalDate.now(IcsCalendar.EVENT_ZONE));
+        var dateHint = """
+                Не понял дату. Дата и время — в любом порядке и почти в любом виде, например:
+                /chgk пт 19:30
+                /chgk 19:30 31.12
+                /chgk в пятницу в 7 вечера
+                /chgk 31 декабря 19ч China Star""";
+        var standardOptions = List.of("Буду", "Не буду", "Не знаю ещё");
+
         if (cmd.startsWith("/") && params.size() == 1) {
-          message = new SendMessage();
-          message.setChatId(chatId);
-          message.setText("""
-                      Формат: /chgk или /quiz <дата dd.mm> [время] [место] [другая информация]
-                      Пример: /chgk 4.12 19:30 APROPO Турнир сложности 3.5
-                      
-                      или /chgk или /quiz <день недели> [время] [место] [другая информация]
-                      Примеры: /chgk ср 19:30 APROPO Турнир сложности 3.5
-                               /chgk четверг 19:30 APROPO Турнир сложности 3.5
+          message = textMessage(chatId, """
+                      Формат: /chgk или /quiz <дата> [время] [место] [другая информация]
+                      Дата и время — в любом порядке: 31.12, 31/12, 31 декабря, пт, пятница, завтра; 19:30, 19.30, 19ч, 7 вечера
+                      Примеры: /chgk 4.12 19:30 APROPO Турнир сложности 3.5
+                               /chgk 19:30 ср APROPO Турнир сложности 3.5
+                               /chgk в четверг в 7 вечера APROPO
                   """);
         } else if (command.startsWith("/chgk") || command.startsWith("чгк")) {
-          params.add(2, "");
-          while (params.size() < 6) {
-            params.add(null);
-          }
-          eventPoll = createPoll(chatId, params,
-                  "ЧГК %s, начало в %s в %s",
-                  List.of("Буду", "Не буду", "Не знаю ещё"),
-                  "",
-                  "19:15",
-                  "China Star",
-                  "");
-        } else if (command.startsWith("/quiz") || command.startsWith("квиз")) {
-          params.add(2, "");
-          while (params.size() < 6) {
-            params.add(null);
-          }
-          eventPoll = createPoll(chatId, params,
-                  "Квиз %s, начало в %s в %s",
-                  List.of("Буду", "Не буду", "Не знаю ещё"),
-                  "",
-                  "19:00",
-                  "Clubhaus DSC 99 e.V.",
-                  "");
-        } else if (command.startsWith("/poll") || command.startsWith("опрос")) {
-          params.add(2, "");
-          while (params.size() < 6) {
-            params.add(null);
-          }
-          if (params.get(3) == null) {
-            message = new SendMessage();
-            message.setChatId(chatId);
-            message.setText("Укажите дату и время. Пример: /poll пт 19:00 Боулинг с друзьями");
+          if (parsed.date() == null) {
+            message = textMessage(chatId, dateHint);
           } else {
-            var hasPlace = params.get(4) != null;
-            eventPoll = createPoll(chatId, params,
-                    hasPlace ? "%s, начало в %s в %s" : "%s, начало в %s%s",
-                    List.of("Буду", "Не буду", "Не знаю ещё"),
-                    "",
-                    "",
-                    "",
-                    "");
+            eventPoll = createPoll(chatId, Event.of(parsed, false, "", "19:15", "China Star", ""),
+                    "ЧГК %s, начало в %s в %s", standardOptions);
+          }
+        } else if (command.startsWith("/quiz") || command.startsWith("квиз")) {
+          if (parsed.date() == null) {
+            message = textMessage(chatId, dateHint.replace("/chgk", "/quiz"));
+          } else {
+            eventPoll = createPoll(chatId, Event.of(parsed, false, "", "19:00", "Clubhaus DSC 99 e.V.", ""),
+                    "Квиз %s, начало в %s в %s", standardOptions);
+          }
+        } else if (command.startsWith("/poll") || command.startsWith("опрос")) {
+          if (parsed.date() == null || parsed.time() == null) {
+            message = textMessage(chatId, "Укажите дату и время. Пример: /poll пт 19:00 Боулинг с друзьями");
+          } else {
+            var event = Event.of(parsed, false, "", "", "", "");
+            var hasPlace = !event.place().isEmpty();
+            eventPoll = createPoll(chatId, event,
+                    hasPlace ? "%s, начало в %s в %s" : "%s, начало в %s%s", standardOptions);
           }
         } else if (command.startsWith("кимков")) {
-          while (params.size() < 6) {
-            params.add(null);
+          if (parsed.date() == null) {
+            message = textMessage(chatId, dateHint.replace("/chgk", "кимков"));
+          } else {
+            eventPoll = createPoll(chatId, Event.of(parsed, true, "", "17:00", "Frixheimer Str. 9, 50767 Köln",
+                            ". Рассказывает Александр Кимков. В помещении до 12 мест. Вход 10 евро. "),
+                    "Беседа на тему %s, %s в %s по адресу %s",
+                    List.of("Буду",
+                            "Буду с +1",
+                            "Буду с +2",
+                            "Не знаю ещё",
+                            "Не буду",
+                            "Посмотреть ответы"
+                    ));
           }
-          eventPoll = createPoll(chatId, params,
-                  "Беседа на тему %s, %s в %s по адресу %s",
-                  List.of("Буду",
-                          "Буду с +1",
-                          "Буду с +2",
-                          "Не знаю ещё",
-                          "Не буду",
-                          "Посмотреть ответы"
-                  ),
-                  "",
-                  "17:00",
-                  "Frixheimer Str. 9, 50767 Köln",
-                  ". Рассказывает Александр Кимков. " +
-                          "В помещении до 12 мест. Вход 10 евро. ");
         }
 
         if (eventPoll != null) {
@@ -121,7 +105,7 @@ public class CustomPollBot extends TelegramLongPollingBot {
         }
 
       }
-    } catch (TelegramApiException | ParseException e) {
+    } catch (TelegramApiException e) {
       e.printStackTrace();
     }
 
@@ -133,15 +117,14 @@ public class CustomPollBot extends TelegramLongPollingBot {
     return "vino_chgk_poll_bot";
   }
 
-  private EventPoll createPoll(String chatId, List<String> params,
-                              String questionFormat,
-                               List<String> options,
-                               String defaultTopic,
-                               String defaultTime,
-                               String defaultPlace,
-                               String defaultOtherInformation) throws ParseException {
+  private static SendMessage textMessage(String chatId, String text) {
+    var message = new SendMessage();
+    message.setChatId(chatId);
+    message.setText(text);
+    return message;
+  }
 
-    var event = Event.fromCmdArgs(params, defaultTopic, defaultTime, defaultPlace, defaultOtherInformation);
+  private EventPoll createPoll(String chatId, Event event, String questionFormat, List<String> options) {
     var question = formatQuestion(questionFormat, event);
     var poll = new SendPoll();
     poll.setChatId(chatId);
