@@ -6,8 +6,11 @@ import org.telegram.telegrambots.bots.TelegramLongPollingBot;
 import org.telegram.telegrambots.meta.api.methods.polls.SendPoll;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 import org.telegram.telegrambots.meta.api.objects.Update;
+import org.telegram.telegrambots.meta.api.methods.send.SendDocument;
+import org.telegram.telegrambots.meta.api.objects.InputFile;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 
+import java.io.ByteArrayInputStream;
 import java.text.ParseException;
 import java.util.*;
 
@@ -108,7 +111,8 @@ public class CustomPollBot extends TelegramLongPollingBot {
         }
 
         if (eventPoll != null) {
-          execute(eventPoll.poll());
+          var pollMessage = execute(eventPoll.poll());
+          sendCalendarFile(chatId, pollMessage.getMessageId(), eventPoll);
         }
         if (message != null) {
           execute(message);
@@ -143,6 +147,24 @@ public class CustomPollBot extends TelegramLongPollingBot {
     poll.setOptions(options);
     poll.setIsAnonymous(false);
     return new EventPoll(event, poll);
+  }
+
+  /** Posts the event as an .ics file in reply to its poll, without a notification. */
+  private void sendCalendarFile(String chatId, Integer pollMessageId, EventPoll eventPoll) {
+    var event = eventPoll.event();
+    var ics = IcsCalendar.toIcsBytes(event, eventPoll.poll().getQuestion());
+    var document = new SendDocument();
+    document.setChatId(chatId);
+    document.setDocument(new InputFile(new ByteArrayInputStream(ics), IcsCalendar.fileName(event)));
+    document.setCaption("📅 Добавить в календарь");
+    document.setReplyToMessageId(pollMessageId);
+    document.setDisableNotification(true);
+    try {
+      execute(document);
+    } catch (TelegramApiException e) {
+      // the poll is already posted; a missing calendar file must not break it
+      e.printStackTrace();
+    }
   }
 
   private List<String> enrichCommand(List<String> params, String defaultTopic, String defaultTime, String defaultPlace) {
