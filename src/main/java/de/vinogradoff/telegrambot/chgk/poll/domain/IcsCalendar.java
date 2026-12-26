@@ -4,13 +4,23 @@ import java.nio.charset.StandardCharsets;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
  * Builds an iCalendar (RFC 5545) file for an event, so it can be added to any calendar app.
  */
 public final class IcsCalendar {
 
-  public static final Duration DEFAULT_DURATION = Duration.ofHours(2);
+  public static final Duration DEFAULT_DURATION = Duration.ofHours(3);
+  public static final Duration ONLINE_DURATION = Duration.ofMinutes(90);
+  public static final String ONLINE_LOCATION = "online";
+
+  /**
+   * Matches "online" in Russian or English, tolerant to case, a hyphen and common misspellings:
+   * online, on-line, onlain, Online-турнир, онлайн, он-лайн, онлаин, онлайне, ОНЛАЙН.
+   */
+  private static final Pattern ONLINE = Pattern.compile("(on|он)-?(line|lain|лайн|лаин)",
+          Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
   /** Event times are entered by users as Berlin local time. */
   public static final ZoneId EVENT_ZONE = ZoneId.of("Europe/Berlin");
@@ -37,7 +47,9 @@ public final class IcsCalendar {
     line(sb, "DTSTART:" + UTC_FORMAT.format(start));
     line(sb, "DTEND:" + UTC_FORMAT.format(end));
     line(sb, "SUMMARY:" + escape(title));
-    if (!isBlank(event.place())) {
+    if (isOnline(event)) {
+      line(sb, "LOCATION:" + ONLINE_LOCATION);
+    } else if (!isBlank(event.place())) {
       line(sb, "LOCATION:" + escape(event.place().trim()));
     }
     if (!isBlank(event.otherInformation())) {
@@ -49,7 +61,17 @@ public final class IcsCalendar {
   }
 
   public static byte[] toIcsBytes(Event event, String title) {
-    return toIcs(event, title, DEFAULT_DURATION, Instant.now()).getBytes(StandardCharsets.UTF_8);
+    var duration = isOnline(event) ? ONLINE_DURATION : DEFAULT_DURATION;
+    return toIcs(event, title, duration, Instant.now()).getBytes(StandardCharsets.UTF_8);
+  }
+
+  /** True if the place or the description mentions online, in Russian or English. */
+  public static boolean isOnline(Event event) {
+    return mentionsOnline(event.place()) || mentionsOnline(event.otherInformation());
+  }
+
+  static boolean mentionsOnline(String text) {
+    return text != null && ONLINE.matcher(text).find();
   }
 
   public static String fileName(Event event) {
