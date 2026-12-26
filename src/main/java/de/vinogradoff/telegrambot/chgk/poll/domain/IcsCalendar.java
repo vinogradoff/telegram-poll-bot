@@ -3,6 +3,7 @@ package de.vinogradoff.telegrambot.chgk.poll.domain;
 import java.nio.charset.StandardCharsets;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -47,8 +48,11 @@ public final class IcsCalendar {
     line(sb, "DTSTART:" + UTC_FORMAT.format(start));
     line(sb, "DTEND:" + UTC_FORMAT.format(end));
     line(sb, "SUMMARY:" + escape(title));
+    var knownPlace = KnownPlace.find(event.place());
     if (isOnline(event)) {
       line(sb, "LOCATION:" + ONLINE_LOCATION);
+    } else if (knownPlace.isPresent()) {
+      appendKnownPlace(sb, knownPlace.get());
     } else if (!isBlank(event.place())) {
       line(sb, "LOCATION:" + escape(event.place().trim()));
     }
@@ -58,6 +62,19 @@ public final class IcsCalendar {
     line(sb, "END:VEVENT");
     line(sb, "END:VCALENDAR");
     return sb.toString();
+  }
+
+  /**
+   * Full address as LOCATION, the point as GEO, and Apple's structured location so iOS/macOS
+   * Calendar shows a map pin and travel time.
+   */
+  private static void appendKnownPlace(StringBuilder sb, KnownPlace place) {
+    var lat = String.format(Locale.ROOT, "%.7f", place.latitude());
+    var lon = String.format(Locale.ROOT, "%.7f", place.longitude());
+    line(sb, "LOCATION:" + escape(place.name() + "\n" + place.address()));
+    line(sb, "GEO:" + lat + ";" + lon);
+    line(sb, "X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS=\"" + place.address()
+            + "\";X-APPLE-RADIUS=70;X-TITLE=\"" + place.name() + "\":geo:" + lat + "," + lon);
   }
 
   public static byte[] toIcsBytes(Event event, String title) {
